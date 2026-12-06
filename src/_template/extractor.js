@@ -13,14 +13,52 @@ const UPSTREAM_ADDONS = [
   'https://st.111477.xyz/config/aHR0cHM6Ly9hLjExMTQ3Ny54eXovOjpzb3J0PXNlcnZlci1kZXNj/manifest.json'
 ];
 
-// Hermes/QuickJS-safe fetch wrapper with Promise.race timeout
+// iOS + Desktop safe fetch wrapper that aborts stalled NSURLSession sockets
 function fetchWithTimeout(url, options, timeoutMs) {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = setTimeout(() => {
+        if (controller) {
+            try { controller.abort(); } catch (e) {}
+        }
+    }, timeoutMs);
+
+    const fetchOpts = controller
+        ? { ...options, signal: controller.signal }
+        : options;
+
     return Promise.race([
-        fetch(url, options),
+        fetch(url, fetchOpts).finally(() => clearTimeout(timer)),
         new Promise((_, reject) =>
-            setTimeout(() => reject(new Error('Request timeout')), timeoutMs)
+            setTimeout(() => reject(new Error('Request timeout')), timeoutMs + 100)
         )
     ]);
+}
+
+// 3. iOS-Safe HEAD Reachability & Latency Check (avoids NSURLSession Range-body hangs)
+async function probeHttpFast(url, headers) {
+    const start = Date.now();
+    try {
+        const res = await fetchWithTimeout(
+            url,
+            {
+                method: 'HEAD',
+                headers: headers || {}
+            },
+            2000
+        );
+
+        const contentType = (res.headers && res.headers.get ? (res.headers.get('content-type') || '') : '').toLowerCase();
+        // Accept 200/206 or 405 (servers that disallow HEAD but are alive) as long as it's not HTML
+        if ((!res.ok && res.status !== 405) || contentType.includes('text/html') || contentType.includes('application/json')) {
+            return null;
+        }
+
+        const ms = Math.max(20, Date.now() - start);
+        const estMbps = Number(Math.min(120, Math.max(5, Math.round(15000 / ms))).toFixed(1));
+        return { ms, estMbps };
+    } catch (e) {
+        return null;
+    }
 }
 
 // 1. Resolve TMDB ID to IMDb ttID via Cinemeta
@@ -93,34 +131,7 @@ function scorePreference(s, hasUrl) {
     return score;
 }
 
-// 3. Fast 1 KB Reachability & Latency Check (iOS & Desktop safe)
-async function probeHttpFast(url, headers) {
-    const start = Date.now();
-    try {
-        const res = await fetchWithTimeout(
-            url,
-            {
-                method: 'GET',
-                headers: {
-                    ...headers,
-                    Range: 'bytes=0-1023'
-                }
-            },
-            2500
-        );
 
-        const contentType = (res.headers && res.headers.get ? (res.headers.get('content-type') || '') : '').toLowerCase();
-        if (!res.ok || contentType.includes('text/html') || contentType.includes('application/json')) {
-            return null;
-        }
-
-        const ms = Math.max(20, Date.now() - start);
-        const estMbps = Number(Math.min(120, Math.max(5, Math.round(15000 / ms))).toFixed(1));
-        return { ms, estMbps };
-    } catch (e) {
-        return null;
-    }
-}
 
 // Helper: extract file size string from metadata or behaviorHints.videoSize
 function extractSizeLabel(s, fullText) {
@@ -177,10 +188,11 @@ export async function extractStreams(tmdbId, mediaType, season, episode) {
             score: scorePreference(s, true)
         }))
         .filter((item) => item.score > 0)
-        .sort((a, b) => b.score - a.score);
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 24);
 
     const verified = [];
-    const batchSize = 15;
+    const batchSize = 6;
     for (let i = 0; i < allCandidates.length; i += batchSize) {
         const batch = allCandidates.slice(i, i + batchSize);
         const results = await Promise.all(

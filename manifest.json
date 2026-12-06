@@ -1,19 +1,20 @@
 {
-  "name": "Local Custom Provider Repo",
-  "description": "Preference-ranked Nuvio stream verifier",
-  "version": "1.0.0",
+  "name": "Custom Stream Verifier",
+  "description": "4K-prioritized Nuvio stream verifier",
+  "version": "1.0.2",
   "scrapers": [
     {
       "id": "template-provider",
       "name": "Custom Stream Verifier",
       "description": "4K IMAX > HDR > DV > Multi-Audio > 1080p throughput-verified streams",
-      "version": "1.0.0",
+      "version": "1.0.2",
       "author": "Kaliraj",
       "supportedTypes": [
         "movie",
         "tv"
       ],
       "filename": "providers/_template.js",
+      "url": "https://raw.githubusercontent.com/spyro-krish/Nuvio-Streamer/main/providers/_template.js",
       "enabled": true,
       "logo": "",
       "contentLanguage": [

@@ -1,6 +1,6 @@
 /**
  * _template - Built from src/_template/
- * Generated: 2026-12-06T21:03:54.793Z
+ * Generated: 2026-12-06T21:17:43.371Z
  */
 var __defProp = Object.defineProperty;
 var __defProps = Object.defineProperties;
@@ -64,13 +64,6 @@ var UPSTREAM_ADDONS = [
   "https://pengu.uk/%7B%22auth_token%22%3A%22C7dUdJCjl5cConeeqQJ4vrp467qOtv1Y3EwtNSQHGNY%22%7D/manifest.json",
   "https://st.111477.xyz/config/aHR0cHM6Ly9hLjExMTQ3Ny54eXovOjpzb3J0PXNlcnZlci1kZXNj/manifest.json"
 ];
-function remoteLog(msg) {
-  try {
-    fetch("http://192.168.31.57:3000/log?msg=" + encodeURIComponent(msg)).catch(() => {
-    });
-  } catch (e) {
-  }
-}
 function fetchWithTimeout(url, options, timeoutMs) {
   return Promise.race([
     fetch(url, options),
@@ -97,8 +90,7 @@ function resolveImdbId(tmdbId, stremioType) {
           return data.meta.imdb_id;
         }
       }
-    } catch (err) {
-      remoteLog(`Cinemeta lookup failed: ${err.message}`);
+    } catch (e) {
     }
     return `tmdb:${cleanTmdb}`;
   });
@@ -161,7 +153,7 @@ function probeHttpFast(url, headers) {
         },
         2500
       );
-      const contentType = (res.headers.get("content-type") || "").toLowerCase();
+      const contentType = (res.headers && res.headers.get ? res.headers.get("content-type") || "" : "").toLowerCase();
       if (!res.ok || contentType.includes("text/html") || contentType.includes("application/json")) {
         return null;
       }
@@ -185,11 +177,9 @@ function extractSizeLabel(s, fullText) {
 }
 function extractStreams(tmdbId, mediaType, season, episode) {
   return __async(this, null, function* () {
-    if (!UPSTREAM_ADDONS.length) {
-      remoteLog("ERROR: UPSTREAM_ADDONS array is empty");
+    if (!UPSTREAM_ADDONS.length)
       return [];
-    }
-    const stremioType = mediaType === "tv" ? "series" : "movie";
+    const stremioType = mediaType === "tv" || mediaType === "series" ? "series" : "movie";
     const imdbId = yield resolveImdbId(tmdbId, stremioType);
     const queryId = stremioType === "series" ? `${imdbId}:${season}:${episode}` : imdbId;
     const raw = [];
@@ -230,7 +220,6 @@ function extractStreams(tmdbId, mediaType, season, episode) {
       s,
       score: scorePreference(s, true)
     })).filter((item) => item.score > 0).sort((a, b) => b.score - a.score);
-    remoteLog(`Testing ${allCandidates.length} 4K/1080p candidates (720p removed)...`);
     const verified = [];
     const batchSize = 15;
     for (let i = 0; i < allCandidates.length; i += batchSize) {
@@ -271,7 +260,7 @@ ${speedLine}`;
           verified.push(r);
       }
     }
-    const finalStreams = verified.sort((a, b) => {
+    return verified.sort((a, b) => {
       if (a._is4K !== b._is4K)
         return a._is4K ? -1 : 1;
       return b._finalScore - a._finalScore;
@@ -279,23 +268,13 @@ ${speedLine}`;
       var _b = _a, { _finalScore, _is4K } = _b, cleanStream = __objRest(_b, ["_finalScore", "_is4K"]);
       return cleanStream;
     });
-    remoteLog(`Finished! Returning ${finalStreams.length} verified streams (4K pinned at top)`);
-    return finalStreams;
   });
 }
 
 // src/_template/index.js
-function remoteLog2(msg) {
-  try {
-    fetch("http://192.168.31.57:3000/log?msg=" + encodeURIComponent(msg)).catch(() => {
-    });
-  } catch (e) {
-  }
-}
 function handleRequest(arg1, arg2, arg3, arg4) {
   return __async(this, null, function* () {
     try {
-      remoteLog2(`Hook triggered | arg1=${JSON.stringify(arg1)} | arg2=${arg2}`);
       let id, type, season, episode;
       if (arg1 && typeof arg1 === "object") {
         id = arg1.imdbId || arg1.tmdbId || arg1.id;
@@ -308,15 +287,17 @@ function handleRequest(arg1, arg2, arg3, arg4) {
         season = arg3;
         episode = arg4;
       }
+      if (!id)
+        return [];
       const streams = yield extractStreams(id, type, season, episode);
-      remoteLog2(`Completed | id=${id} | returning ${streams.length} streams`);
-      return streams;
+      return Array.isArray(streams) ? streams : [];
     } catch (error) {
-      remoteLog2(`ERROR: ${error && error.message ? error.message : String(error)}`);
       return [];
     }
   });
 }
 globalThis.scrape = handleRequest;
 globalThis.getStreams = handleRequest;
-module.exports = { getStreams: handleRequest, scrape: handleRequest };
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = { getStreams: handleRequest, scrape: handleRequest };
+}

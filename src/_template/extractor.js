@@ -13,13 +13,7 @@ const UPSTREAM_ADDONS = [
   'https://st.111477.xyz/config/aHR0cHM6Ly9hLjExMTQ3Ny54eXovOjpzb3J0PXNlcnZlci1kZXNj/manifest.json'
 ];
 
-function remoteLog(msg) {
-    try {
-        fetch('http://192.168.31.57:3000/log?msg=' + encodeURIComponent(msg)).catch(() => {});
-    } catch (e) {}
-}
-
-// Hermes/QuickJS-safe fetch wrapper with Promise.race timeout (no AbortController needed)
+// Hermes/QuickJS-safe fetch wrapper with Promise.race timeout
 function fetchWithTimeout(url, options, timeoutMs) {
     return Promise.race([
         fetch(url, options),
@@ -47,13 +41,11 @@ async function resolveImdbId(tmdbId, stremioType) {
                 return data.meta.imdb_id;
             }
         }
-    } catch (err) {
-        remoteLog(`Cinemeta lookup failed: ${err.message}`);
-    }
+    } catch (e) {}
     return `tmdb:${cleanTmdb}`;
 }
 
-// Helper: combine all text fields (name, title, description, filename, URL) for accurate detection
+// Helper: combine all text fields (name, title, description, filename, URL)
 function getCombinedText(s) {
     return [
         s.name || '',
@@ -74,7 +66,6 @@ function scorePreference(s, hasUrl) {
     const text = getCombinedText(s);
     const lower = text.toLowerCase();
 
-    // Hard drop CAM / Telesync / Screener and 720p / 480p / SD
     if (/\b(cam|hdcam|ts|telesync|hdts|scr|dvdscr|720p|480p|360p|576p|sd)\b/.test(lower)) {
         return -1;
     }
@@ -102,7 +93,7 @@ function scorePreference(s, hasUrl) {
     return score;
 }
 
-// 3. Fast 1 KB Reachability & Latency Check (completes in ~300-800ms per link)
+// 3. Fast 1 KB Reachability & Latency Check (iOS & Desktop safe)
 async function probeHttpFast(url, headers) {
     const start = Date.now();
     try {
@@ -118,7 +109,7 @@ async function probeHttpFast(url, headers) {
             2500
         );
 
-        const contentType = (res.headers.get('content-type') || '').toLowerCase();
+        const contentType = (res.headers && res.headers.get ? (res.headers.get('content-type') || '') : '').toLowerCase();
         if (!res.ok || contentType.includes('text/html') || contentType.includes('application/json')) {
             return null;
         }
@@ -126,7 +117,7 @@ async function probeHttpFast(url, headers) {
         const ms = Math.max(20, Date.now() - start);
         const estMbps = Number(Math.min(120, Math.max(5, Math.round(15000 / ms))).toFixed(1));
         return { ms, estMbps };
-    } catch {
+    } catch (e) {
         return null;
     }
 }
@@ -144,12 +135,9 @@ function extractSizeLabel(s, fullText) {
 
 // 4. Main Extraction & Full-List Verification Pipeline
 export async function extractStreams(tmdbId, mediaType, season, episode) {
-    if (!UPSTREAM_ADDONS.length) {
-        remoteLog('ERROR: UPSTREAM_ADDONS array is empty');
-        return [];
-    }
+    if (!UPSTREAM_ADDONS.length) return [];
 
-    const stremioType = mediaType === 'tv' ? 'series' : 'movie';
+    const stremioType = mediaType === 'tv' || mediaType === 'series' ? 'series' : 'movie';
     const imdbId = await resolveImdbId(tmdbId, stremioType);
     const queryId = stremioType === 'series' ? `${imdbId}:${season}:${episode}` : imdbId;
 
@@ -169,7 +157,7 @@ export async function extractStreams(tmdbId, mediaType, season, episode) {
                 if (Array.isArray(data.streams)) {
                     for (const s of data.streams) raw.push(s);
                 }
-            } catch {}
+            } catch (e) {}
         })
     );
 
@@ -190,8 +178,6 @@ export async function extractStreams(tmdbId, mediaType, season, episode) {
         }))
         .filter((item) => item.score > 0)
         .sort((a, b) => b.score - a.score);
-
-    remoteLog(`Testing ${allCandidates.length} 4K/1080p candidates (720p removed)...`);
 
     const verified = [];
     const batchSize = 15;
@@ -235,13 +221,10 @@ export async function extractStreams(tmdbId, mediaType, season, episode) {
     }
 
     // Two-tier sort: 100% of 4K streams first, then ranked by IMAX > HDR > DV > Multi-Audio > Speed
-    const finalStreams = verified
+    return verified
         .sort((a, b) => {
             if (a._is4K !== b._is4K) return a._is4K ? -1 : 1;
             return b._finalScore - a._finalScore;
         })
         .map(({ _finalScore, _is4K, ...cleanStream }) => cleanStream);
-
-    remoteLog(`Finished! Returning ${finalStreams.length} verified streams (4K pinned at top)`);
-    return finalStreams;
 }

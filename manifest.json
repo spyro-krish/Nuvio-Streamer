@@ -1,26 +1,31 @@
-[
-  {
-    "id": "template-provider",
-    "name": "Template Provider",
-    "description": "A starter template for creating Nuvio providers.",
-    "version": "1.0.0",
-    "author": "Your Name",
-    "supportedTypes": [
-      "movie",
-      "tv"
-    ],
-    "filename": "providers/template.js",
-    "enabled": false,
-    "logo": "",
-    "contentLanguage": [
-      "en"
-    ],
-    "formats": [
-      "mp4",
-      "mkv"
-    ],
-    "limited": false,
-    "disabledPlatforms": [],
-    "supportsExternalPlayer": true
-  }
-]
+{
+  "name": "Local Custom Provider Repo",
+  "description": "Preference-ranked Nuvio stream verifier",
+  "version": "1.0.0",
+  "scrapers": [
+    {
+      "id": "template-provider",
+      "name": "Custom Stream Verifier",
+      "description": "4K IMAX > HDR > DV > Multi-Audio > 1080p throughput-verified streams",
+      "version": "1.0.0",
+      "author": "Kaliraj",
+      "supportedTypes": [
+        "movie",
+        "tv"
+      ],
+      "filename": "providers/_template.js",
+      "enabled": true,
+      "logo": "",
+      "contentLanguage": [
+        "en"
+      ],
+      "formats": [
+        "mp4",
+        "mkv"
+      ],
+      "limited": false,
+      "disabledPlatforms": [],
+      "supportsExternalPlayer": true
+    }
+  ]
+}

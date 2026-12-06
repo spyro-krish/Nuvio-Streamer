@@ -1,29 +1,43 @@
 /**
- * Template Provider
- * Main entry point.
+ * Preference-Ranked Stream Verifier Provider
+ * Main entry point for Nuvio with live server log bridge
  */
 
 import { extractStreams } from './extractor.js';
 
-/**
- * Main function called by Nuvio
- * @param {string} tmdbId - TMDB ID of the media
- * @param {string} mediaType - 'movie' or 'tv'
- * @param {number} season - Season number (for TV)
- * @param {number} episode - Episode number (for TV)
- */
-async function getStreams(tmdbId, mediaType, season, episode) {
+function remoteLog(msg) {
     try {
-        console.log(`[Template] Request: ${mediaType} ${tmdbId}`);
+        fetch('http://192.168.31.57:3000/log?msg=' + encodeURIComponent(msg)).catch(() => {});
+    } catch (e) {}
+}
 
-        // Call your extraction logic
-        const streams = await extractStreams(tmdbId, mediaType, season, episode);
+async function handleRequest(arg1, arg2, arg3, arg4) {
+    try {
+        remoteLog(`Hook triggered | arg1=${JSON.stringify(arg1)} | arg2=${arg2}`);
 
+        let id, type, season, episode;
+        if (arg1 && typeof arg1 === 'object') {
+            id = arg1.imdbId || arg1.tmdbId || arg1.id;
+            type = arg1.type || arg1.mediaType || 'movie';
+            season = arg1.season;
+            episode = arg1.episode;
+        } else {
+            id = arg1;
+            type = arg2 || 'movie';
+            season = arg3;
+            episode = arg4;
+        }
+
+        const streams = await extractStreams(id, type, season, episode);
+        remoteLog(`Completed | id=${id} | returning ${streams.length} streams`);
         return streams;
     } catch (error) {
-        console.error(`[Template] Error: ${error.message}`);
+        remoteLog(`ERROR: ${error && error.message ? error.message : String(error)}`);
         return [];
     }
 }
 
-module.exports = { getStreams };
+globalThis.scrape = handleRequest;
+globalThis.getStreams = handleRequest;
+module.exports = { getStreams: handleRequest, scrape: handleRequest };
+

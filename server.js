@@ -27,8 +27,6 @@ const mimeTypes = {
 };
 
 const server = http.createServer((req, res) => {
-    console.log(`${req.method} ${req.url}`);
-
     // Handle CORS
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
@@ -40,8 +38,21 @@ const server = http.createServer((req, res) => {
         return;
     }
 
+    // Live diagnostic log receiver from Nuvio app
+    if (req.url.startsWith('/log')) {
+        const rawQuery = req.url.split('msg=')[1] || '';
+        const msg = decodeURIComponent(rawQuery.replace(/\+/g, ' '));
+        console.log(`[NUVIO APP LOG] ${msg}`);
+        res.writeHead(200, { 'Content-Type': 'text/plain' });
+        res.end('ok');
+        return;
+    }
+
+    console.log(`${req.method} ${req.url}`);
+
     // Prepare file path
-    let filePath = path.join(__dirname, req.url === '/' ? 'index.html' : req.url);
+    const cleanUrl = req.url.split('?')[0];
+    let filePath = path.join(__dirname, cleanUrl === '/' ? 'index.html' : cleanUrl);
 
     // Security check: prevent directory traversal
     if (!filePath.startsWith(__dirname)) {
@@ -55,21 +66,19 @@ const server = http.createServer((req, res) => {
     const extname = path.extname(filePath);
     let contentType = mimeTypes[extname] || 'application/octet-stream';
     if (videoExtensions.includes(extname)) {
-        contentType = "video/mp4"; // Defaulting to mp4 for video files for simplicity
+        contentType = "video/mp4";
     }
-
 
     fs.readFile(filePath, (err, content) => {
         if (err) {
             if (err.code === 'ENOENT') {
-                // If asking for root and index.html doesn't exist, allow checking specific files
-                if (req.url === '/') {
+                if (cleanUrl === '/') {
                     res.writeHead(200, { 'Content-Type': 'text/plain' });
                     res.end('Nuvio Providers Server Running. Access /manifest.json to see the manifest.');
                     return;
                 }
                 res.writeHead(404);
-                res.end(`File not found: ${req.url}`);
+                res.end(`File not found: ${cleanUrl}`);
             } else {
                 res.writeHead(500);
                 res.end(`Server Error: ${err.code}`);

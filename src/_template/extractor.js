@@ -4,11 +4,13 @@
  */
 
 const UPSTREAM_ADDONS = [
-    'https://torrentio.strem.fun',
+  'https://torrentio.strem.fun',
   'https://vortexgo.vercel.app',
   'https://pipe.boringways.workers.dev',
   'https://hd.plavio.site',
-  'https://hdhub.thevolecitor.qzz.io'
+  'https://hdhub.thevolecitor.qzz.io',
+  'https://pengu.uk/%7B%22auth_token%22%3A%22C7dUdJCjl5cConeeqQJ4vrp467qOtv1Y3EwtNSQHGNY%22%7D/manifest.json',
+  'https://st.111477.xyz/config/aHR0cHM6Ly9hLjExMTQ3Ny54eXovOjpzb3J0PXNlcnZlci1kZXNj/manifest.json'
 ];
 
 function remoteLog(msg) {

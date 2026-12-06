@@ -1,6 +1,6 @@
 /**
  * _template - Built from src/_template/
- * Generated: 2026-12-06T20:34:57.627Z
+ * Generated: 2026-12-06T21:03:54.793Z
  */
 var __defProp = Object.defineProperty;
 var __defProps = Object.defineProperties;
@@ -60,7 +60,9 @@ var UPSTREAM_ADDONS = [
   "https://vortexgo.vercel.app",
   "https://pipe.boringways.workers.dev",
   "https://hd.plavio.site",
-  "https://hdhub.thevolecitor.qzz.io"
+  "https://hdhub.thevolecitor.qzz.io",
+  "https://pengu.uk/%7B%22auth_token%22%3A%22C7dUdJCjl5cConeeqQJ4vrp467qOtv1Y3EwtNSQHGNY%22%7D/manifest.json",
+  "https://st.111477.xyz/config/aHR0cHM6Ly9hLjExMTQ3Ny54eXovOjpzb3J0PXNlcnZlci1kZXNj/manifest.json"
 ];
 function remoteLog(msg) {
   try {

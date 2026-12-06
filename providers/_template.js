@@ -1,6 +1,6 @@
 /**
  * _template - Built from src/_template/
- * Generated: 2026-12-06T21:27:41.615Z
+ * Generated: 2026-12-06T21:29:34.172Z
  */
 var __defProp = Object.defineProperty;
 var __defProps = Object.defineProperties;
@@ -65,46 +65,12 @@ var UPSTREAM_ADDONS = [
   "https://st.111477.xyz/config/aHR0cHM6Ly9hLjExMTQ3Ny54eXovOjpzb3J0PXNlcnZlci1kZXNj/manifest.json"
 ];
 function fetchWithTimeout(url, options, timeoutMs) {
-  const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-  const timer = setTimeout(() => {
-    if (controller) {
-      try {
-        controller.abort();
-      } catch (e) {
-      }
-    }
-  }, timeoutMs);
-  const fetchOpts = controller ? __spreadProps(__spreadValues({}, options), { signal: controller.signal }) : options;
   return Promise.race([
-    fetch(url, fetchOpts).finally(() => clearTimeout(timer)),
+    fetch(url, options),
     new Promise(
-      (_, reject) => setTimeout(() => reject(new Error("Request timeout")), timeoutMs + 100)
+      (_, reject) => setTimeout(() => reject(new Error("Request timeout")), timeoutMs)
     )
   ]);
-}
-function probeHttpFast(url, headers) {
-  return __async(this, null, function* () {
-    const start = Date.now();
-    try {
-      const res = yield fetchWithTimeout(
-        url,
-        {
-          method: "HEAD",
-          headers: headers || {}
-        },
-        2e3
-      );
-      const contentType = (res.headers && res.headers.get ? res.headers.get("content-type") || "" : "").toLowerCase();
-      if (!res.ok && res.status !== 405 || contentType.includes("text/html") || contentType.includes("application/json")) {
-        return null;
-      }
-      const ms = Math.max(20, Date.now() - start);
-      const estMbps = Number(Math.min(120, Math.max(5, Math.round(15e3 / ms))).toFixed(1));
-      return { ms, estMbps };
-    } catch (e) {
-      return null;
-    }
-  });
 }
 function resolveImdbId(tmdbId, stremioType) {
   return __async(this, null, function* () {
@@ -173,6 +139,32 @@ function scorePreference(s, hasUrl) {
   }
   return score;
 }
+function probeHttpFast(url, headers) {
+  return __async(this, null, function* () {
+    const start = Date.now();
+    try {
+      const res = yield fetchWithTimeout(
+        url,
+        {
+          method: "GET",
+          headers: __spreadProps(__spreadValues({}, headers), {
+            Range: "bytes=0-1023"
+          })
+        },
+        2500
+      );
+      const contentType = (res.headers && res.headers.get ? res.headers.get("content-type") || "" : "").toLowerCase();
+      if (!res.ok || contentType.includes("text/html") || contentType.includes("application/json")) {
+        return null;
+      }
+      const ms = Math.max(20, Date.now() - start);
+      const estMbps = Number(Math.min(120, Math.max(5, Math.round(15e3 / ms))).toFixed(1));
+      return { ms, estMbps };
+    } catch (e) {
+      return null;
+    }
+  });
+}
 function extractSizeLabel(s, fullText) {
   const match = fullText.match(/(\d+(?:\.\d+)?\s*(?:GB|MB))/i);
   if (match)
@@ -227,9 +219,9 @@ function extractStreams(tmdbId, mediaType, season, episode) {
     const allCandidates = unique.map((s) => ({
       s,
       score: scorePreference(s, true)
-    })).filter((item) => item.score > 0).sort((a, b) => b.score - a.score).slice(0, 24);
+    })).filter((item) => item.score > 0).sort((a, b) => b.score - a.score);
     const verified = [];
-    const batchSize = 6;
+    const batchSize = 15;
     for (let i = 0; i < allCandidates.length; i += batchSize) {
       const batch = allCandidates.slice(i, i + batchSize);
       const results = yield Promise.all(
